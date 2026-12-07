@@ -374,16 +374,16 @@ const TOWERS={
         {dmg:48,rate:1.45,range:112,slow:.24,st:3.0},{dmg:88,rate:1.6,range:120,slow:.18,st:3.4}] },
   lightning:{ name:'雷塔', desc:'闪电·链击·克飞行', color:'#f0e050', cost:160, up:[140,240,420,700], unlock:10,
     descFull:'闪电连锁跳跃多个敌人，电弧对空额外加成',
-    lv:[{dmg:45,rate:0.85,range:104,chains:3},{dmg:72,rate:0.95,range:112,chains:4},{dmg:115,rate:1.05,range:120,chains:5},
-        {dmg:185,rate:1.15,range:128,chains:6},{dmg:300,rate:1.25,range:136,chains:7}] },
+    lv:[{dmg:110,rate:0.85,range:104,chains:4},{dmg:175,rate:0.95,range:112,chains:5},{dmg:280,rate:1.05,range:120,chains:6},
+        {dmg:450,rate:1.15,range:128,chains:7},{dmg:720,rate:1.25,range:136,chains:8}] },
   poison:{ name:'毒塔', desc:'剧毒·持续·克Boss', color:'#6adf4a', cost:220, up:[180,320,560,900], unlock:20,
     descFull:'毒液持续伤害，对高血量敌人额外加成',
-    lv:[{dmg:12,rate:0.9,range:108,pDps:20,pDur:3},{dmg:18,rate:1.0,range:116,pDps:34,pDur:4},{dmg:26,rate:1.1,range:124,pDps:55,pDur:5},
-        {dmg:42,rate:1.2,range:132,pDps:88,pDur:6},{dmg:64,rate:1.3,range:140,pDps:140,pDur:7}] },
+    lv:[{dmg:30,rate:0.9,range:108,pDps:55,pDur:3},{dmg:48,rate:1.0,range:116,pDps:90,pDur:4},{dmg:76,rate:1.1,range:124,pDps:145,pDur:5},
+        {dmg:120,rate:1.2,range:132,pDps:230,pDur:6},{dmg:190,rate:1.3,range:140,pDps:370,pDur:7}] },
   laser:{ name:'激光塔', desc:'穿透·直线·克飞行', color:'#c46af0', cost:320, up:[280,480,800,1200], unlock:30,
     descFull:'高温光线穿透直线上所有敌人',
-    lv:[{dmg:60,rate:0.5,range:150},{dmg:95,rate:0.55,range:165},{dmg:150,rate:0.62,range:180},
-        {dmg:240,rate:0.68,range:190},{dmg:380,rate:0.75,range:200}] },
+    lv:[{dmg:150,rate:0.5,range:150},{dmg:240,rate:0.55,range:165},{dmg:380,rate:0.62,range:180},
+        {dmg:600,rate:0.68,range:190},{dmg:950,rate:0.75,range:200}] },
 };
 const TOWER_KEYS=Object.keys(TOWERS);
 /* 克制关系：塔型 → 怪类 → 伤害倍率 */
@@ -528,6 +528,7 @@ function spawnEnemy(type,w){
   const hp=Math.round(d.hp*hpMul);
   if(d.cat==='boss'){
     showToast('⚠ '+d.name+'登场！',2600);
+    G.shake=Math.max(G.shake||0,4);
     G.fx.push({redFlash:true,t:0,life:.5});
   }
   const base={type,hp,hpMax:hp,spd:d.spd*spdMul,slowUntil:0,slowF:1,
@@ -834,7 +835,15 @@ function update(dt,now){
               hurt(o,dmg,now,true);
             }
           }
+          /* 爆炸特效：火光+双层冲击波+放射碎片+屏震 */
           boom(m.x,m.y,MINE_BLAST,'#ff9d5a');
+          G.fx.push({shock:true,x:m.x,y:m.y,r:MINE_BLAST+8,t:0,life:.45,color:'#ffb36a'});
+          G.fx.push({shock:true,x:m.x,y:m.y,r:MINE_BLAST*0.55,t:0,life:.3,color:'#ffe3a0'});
+          for(let s=0;s<8;s++){
+            const a=s/8*Math.PI*2+Math.random()*.5;
+            G.fx.push({shard:true,x:m.x,y:m.y,vx:Math.cos(a)*(80+Math.random()*110),vy:Math.sin(a)*(80+Math.random()*110),t:0,life:.6,color:'#ffcf8a'});
+          }
+          G.shake=Math.max(G.shake||0,6);
           addFloat(m.x,m.y-12,'💣'+Math.round(dmg),'#ffce9a');
           exploded.push(m);
           break;
@@ -920,6 +929,15 @@ function drawDecor(){
 
 function draw(now){
   ctx.clearRect(0,0,W,H);
+  /* 屏震（大招/地雷爆炸冲击感）：整个画面随机偏移并衰减 */
+  let shaken=false;
+  if(G&&(G.shake||0)>0.3){
+    const s=Math.min(G.shake,10);
+    ctx.save();
+    ctx.translate((Math.random()*2-1)*s,(Math.random()*2-1)*s);
+    shaken=true;
+    G.shake=Math.max(0,G.shake-0.5);
+  }
   /* 草地棋盘格 */
   for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
     ctx.fillStyle=((r+c)%2===0)?'#1c2b1c':'#1a271a';
@@ -1064,6 +1082,56 @@ function draw(now){
       ctx.strokeStyle='#fff'; ctx.lineWidth=2-p*1.5;
       ctx.beginPath(); ctx.moveTo(f.x,f.y); ctx.lineTo(f.x2,f.y2); ctx.stroke();
       ctx.globalAlpha=1;
+    }else if(f.meteor){
+      /* 陨石火球：从天而降+火焰尾迹+落点爆炸 */
+      const lp=Math.max(0,Math.min(1,(f.t-(f.delay||0))/f.life));
+      if(lp>0){
+        const mx=f.sx+(f.x-f.sx)*lp;
+        const my=f.sy+(f.y-f.sy)*lp;
+        /* 尾迹 */
+        const ang=Math.atan2(f.y-f.sy,f.x-f.sx);
+        ctx.save();
+        ctx.translate(mx,my); ctx.rotate(ang);
+        const tail=ctx.createLinearGradient(-38,0,0,0);
+        tail.addColorStop(0,'rgba(255,120,40,0)');
+        tail.addColorStop(0.7,'rgba(255,160,70,.55)');
+        tail.addColorStop(1,'rgba(255,220,130,.8)');
+        ctx.fillStyle=tail;
+        ctx.beginPath();
+        ctx.moveTo(-38,-3.5); ctx.lineTo(0,-6); ctx.lineTo(0,6); ctx.lineTo(-38,3.5);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+        /* 火球本体（白心橙焰） */
+        ctx.fillStyle='rgba(255,150,60,.9)';
+        ctx.beginPath(); ctx.arc(mx,my,8,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle='rgba(255,235,180,.95)';
+        ctx.beginPath(); ctx.arc(mx,my,4.5,0,Math.PI*2); ctx.fill();
+        /* 落点爆炸（临落地时） */
+        if(lp>0.82){
+          const bp=(lp-0.82)/0.18;
+          ctx.strokeStyle='rgba(255,190,110,'+(1-bp).toFixed(2)+')';
+          ctx.lineWidth=4-3*bp;
+          ctx.beginPath(); ctx.arc(f.x,f.y,10+bp*34,0,Math.PI*2); ctx.stroke();
+        }
+      }
+    }else if(f.shock){
+      /* 冲击波：快速扩散的粗环+内亮圈 */
+      const rp=Math.min(1,p);
+      ctx.strokeStyle=f.color; ctx.globalAlpha=(1-rp)*.9;
+      ctx.lineWidth=5-rp*3.5;
+      ctx.beginPath(); ctx.arc(f.x,f.y,f.r*(0.25+rp*0.95),0,Math.PI*2); ctx.stroke();
+      ctx.lineWidth=2;
+      ctx.globalAlpha=(1-rp)*.5;
+      ctx.beginPath(); ctx.arc(f.x,f.y,f.r*(0.55+rp*0.75),0,Math.PI*2); ctx.stroke();
+      ctx.globalAlpha=1;
+    }else if(f.shard){
+      /* 爆炸碎片：飞散火星 */
+      const sp=f.t/f.life;
+      const sx=f.x+f.vx*sp;
+      const sy=f.y+f.vy*sp;
+      ctx.fillStyle=f.color; ctx.globalAlpha=(1-sp)*.95;
+      ctx.beginPath(); ctx.arc(sx,sy,2.6-sp*1.4,0,Math.PI*2); ctx.fill();
+      ctx.globalAlpha=1;
     }else{
       ctx.strokeStyle=f.color; ctx.globalAlpha=1-p;
       ctx.beginPath(); ctx.arc(f.x,f.y,f.r*(0.4+p*0.8),0,Math.PI*2);
@@ -1079,6 +1147,7 @@ function draw(now){
     ctx.fillText(f.txt,f.x,f.y);
     ctx.globalAlpha=1;
   }
+  if(shaken) ctx.restore();
 }
 
 function drawGate(x,y,color,label){
@@ -1834,6 +1903,13 @@ cv.addEventListener('pointerdown',ev=>{
         G.mines.push({c,r,x:c*CELL+CELL/2,y:r*CELL+CELL/2,armed:VT+0.5});
         G.placingMine=false;
         document.getElementById('mineBtn').classList.remove('placing');
+        /* 埋雷尘土特效 */
+        const mx=c*CELL+CELL/2, my=r*CELL+CELL/2;
+        G.fx.push({shock:true,x:mx,y:my,r:22,t:0,life:.35,color:'#c8b898'});
+        for(let s=0;s<6;s++){
+          const a=s/6*Math.PI*2+Math.random()*.6;
+          G.fx.push({shard:true,x:mx,y:my,vx:Math.cos(a)*(30+Math.random()*40),vy:Math.sin(a)*(30+Math.random()*40),t:0,life:.45,color:'#d8c8a8'});
+        }
         showToast('💣 地雷已布置',1500);
         updateHUD();
       }
@@ -1980,14 +2056,26 @@ document.getElementById('skillBtn').addEventListener('click',()=>{
     G.fx.push({iceFlash:true,t:0,life:.55});
     showToast('❄ 全体冻结 3 秒！敌人完全静止',2200);
   }else if(sk===SKILLS.meteor){
-    /* 陨石：全场每个敌人受重创 */
+    /* 陨石：全场每个敌人受重创（火球从天而降+落点爆炸+屏震） */
     const dmg=900*dmgBuff();
+    let idx=0;
     for(const e of G.enemies){
       if(e.dead) continue;
       hurt(e,dmg,VT,true);
-      boom(e.pos.x,e.pos.y,e.r+8,'#ff9d5a');
+      /* 每个敌人一枚火球（错峰落下）+ 落点爆炸 */
+      const tx=e.pos.x, ty=e.pos.y;
+      const sx=tx+(idx%2===0?90:-90);
+      G.fx.push({meteor:true,sx,sy:-24,x:tx,y:ty,t:0,life:.45,delay:idx*0.07});
+      boom(tx,ty,e.r+10,'#ff9d5a');
+      G.fx.push({shock:true,x:tx,y:ty,r:e.r+14,t:0,life:.5,color:'#ffb36a'});
+      for(let s=0;s<5;s++){
+        const a=s/5*Math.PI*2+Math.random()*.6;
+        G.fx.push({shard:true,x:tx,y:ty,vx:Math.cos(a)*(70+Math.random()*90),vy:Math.sin(a)*(70+Math.random()*90),t:0,life:.55,color:'#ffcf8a'});
+      }
+      idx++;
     }
     G.fx.push({redFlash:true,t:0,life:.6});
+    G.shake=Math.max(G.shake||0,7);
     showToast('☄ 陨石天降！全场敌军受'+Math.round(dmg)+'伤害',2200);
   }else{
     /* 狂暴：10秒全军伤害×2·攻速×1.5 */
@@ -2378,7 +2466,7 @@ function restoreGame(){
   G.queue=s.queue||[]; G.spawnIdx=s.spawnIdx||0; G.spawnGap=s.spawnGap||0.5;
   G.phase=s.phase||'idle'; G.countdown=s.countdown||3;
   G.bullets=[]; G.fx=[]; G.floats=[]; G.sel=null; G.selTower=null;
-  G.mines=s.mines||[]; G.minesBought=s.minesBought||0; G.placingMine=false;
+  G.mines=(s.mines||[]).map(m=>({...m,armed:VT+0.6})); G.minesBought=s.minesBought||0; G.placingMine=false;
   G.rageUntil=s.rageUntil||0; G.skill=s.skill||SKILL;
   paused=false; liveGame=true;
   updateHUD(); hideOverlay(); hideSheets();
