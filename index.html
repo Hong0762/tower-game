@@ -51,11 +51,15 @@
   #boardBtn3 { right:100px; font-size:13px; }
   #speedBtn { right:146px; font-size:12px; }
   #speedBtn.off { color:#7a907a; }
-  #skillBtn {
-    flex:0 0 auto; border:none; border-radius:12px; padding:10px 14px;
-    font-size:14px; font-weight:700; color:#0f1a28;
-    background:linear-gradient(#9fd4ff,#5a9fe0); width:104px;
+  #skillBar { flex:0 0 auto; display:flex; gap:4px; }
+  .skBtn {
+    border:none; border-radius:11px; padding:9px 8px;
+    font-size:13px; font-weight:700; width:46px;
   }
+  .skBtn[data-skill="freeze"] { background:linear-gradient(#9fd4ff,#5a9fe0); color:#0f1a28; }
+  .skBtn[data-skill="meteor"] { background:linear-gradient(#ffb08a,#e08a5a); color:#2a1207; }
+  .skBtn[data-skill="rage"]   { background:linear-gradient(#ffd97a,#e0a83c); color:#221600; }
+  .skBtn.cooling { filter:grayscale(.55) brightness(.8); }
   #mineBtn {
     flex:0 0 auto; border:none; border-radius:12px; padding:10px 12px;
     font-size:13px; font-weight:700; color:#2a1207;
@@ -77,18 +81,6 @@
   .dcard .dn { font-size:16px; font-weight:700; }
   .dcard.on .dn { color:#e8f0e8; }
   .dcard .dd { font-size:10.5px; color:#93a893; margin-top:5px; line-height:1.55; }
-  /* 全场大招选择卡（开局面板三选一） */
-  .skillRow { display:flex; gap:8px; margin:10px 0 0; }
-  .scard {
-    flex:1; border:1.5px solid #3a4d3a; border-radius:12px; background:#1e2a22;
-    padding:8px 4px; text-align:center; cursor:pointer;
-    transition:filter .12s, transform .12s;
-  }
-  .scard:active { transform:scale(.96); filter:brightness(1.3); }
-  .scard.on { background:#2a3a32; border-color:#8fd48f; box-shadow:0 0 0 1px #8fd48f inset; }
-  .scard .sn { font-size:14px; font-weight:700; }
-  .scard .sn .ic { font-size:15px; margin-right:3px; }
-  .scard .sd { font-size:9.5px; color:#93a893; margin-top:4px; line-height:1.45; }
 
   /* 底部操作区 */
   #bottom {
@@ -229,7 +221,11 @@
   <div id="bottom">
     <div id="waveBar">
       <div id="waveInfo">准备迎战…</div>
-      <button id="skillBtn" disabled>❄60s</button>
+      <div id="skillBar">
+        <button class="skBtn" data-skill="freeze" title="冰冻：全场敌人冻结3秒（塔照常攻击）">❄</button>
+        <button class="skBtn" data-skill="meteor" title="陨石：轰炸全场，每个敌人受900×强化伤害">☄</button>
+        <button class="skBtn" data-skill="rage" title="狂暴：10秒全军伤害×2、攻速×1.5">⚔</button>
+      </div>
       <button id="mineBtn">布雷0/5</button>
       <button id="callBtn">立即出怪</button>
     </div>
@@ -275,23 +271,8 @@
         <div class="dd">生命12 · 怪血×1.35<br>怪速+15% · 勇者挑战</div>
       </div>
     </div>
-    <div class="sub" style="margin:10px 0 0; text-align:left">选择本场携带的全场大招（60秒冷却，战斗中右下释放）</div>
-    <div class="skillRow">
-      <div class="scard" data-skill="freeze">
-        <div class="sn" style="color:#9fd4ff"><span class="ic">❄</span>冰冻</div>
-        <div class="sd">全场敌人冻结3秒<br>完全静止·塔照常攻击</div>
-      </div>
-      <div class="scard" data-skill="meteor">
-        <div class="sn" style="color:#ff9d6a"><span class="ic">☄</span>陨石</div>
-        <div class="sd">陨石轰炸全场<br>每个敌人受重创伤害</div>
-      </div>
-      <div class="scard" data-skill="rage">
-        <div class="sn" style="color:#ffd97a"><span class="ic">⚔</span>狂暴</div>
-        <div class="sd">全军狂暴10秒<br>伤害×2·攻速×1.5</div>
-      </div>
-    </div>
+    <div class="sub" id="diffNote" style="margin:0 0 0">当前：困难（20生命 · 怪血×1.1 · 怪速+6% · 金币+0%）</div>
     <button class="big" id="startBtn">开始守塔</button>
-    <div class="sub" id="diffNote" style="margin:8px 0 0">当前：困难（20生命 · 怪血×1.1 · 怪速+6% · 金币+0%）</div>
     <button class="big ghost" id="boardBtn1" style="margin:12px 0 0">查看排行榜</button>
     <div class="tinfo" style="text-align:left">
       · 点击空地<b style="color:#f3ce6a">建塔</b>，点击已建塔<b style="color:#f3ce6a">升级/拆除</b><br>
@@ -308,7 +289,7 @@
       · <b style="color:#f3ce6a">每10波自动记录排名</b>（全国榜+省份榜）<br>
       · <b style="color:#f3ce6a">进度自动保存</b>：有事随时退出，回来点「继续上次进度」<br>
       · 总分公式：波次×500+击杀×50+剩余生命×100+剩余金币（结算页有明细）<br>
-      · 右下大招（开局面板三选一）：❄冰冻（冻结3秒）· ☄陨石（全场轰炸）· ⚔狂暴（10秒全军×2）· 右上「速」可2倍加速<br>
+      · 战斗中右下三键大招随时自由用（各60秒冷却）：❄冰冻（冻结3秒）· ☄陨石（全场轰炸）· ⚔狂暴（10秒×2）<br>
       · 第25波解锁💣布雷：每波限购5个（80金）· 道路同屏最多3个· 踩中即炸（范围600伤害）
     </div>
   </div>
@@ -450,7 +431,7 @@ function newGame(){
     gold:Math.round(200*DIFFS[DIFF].goldMul), lives:DIFFS[DIFF].lives, wave:0, kills:0, score:0, leaked:0,
     enemies:[], towers:[], bullets:[], fx:[], floats:[],
     phase:'idle', countdown:5, queue:[], spawnGap:0, spawnIdx:0,
-    sel:null, over:false, submitted:false, skillAt:-999, skill:SKILL,
+    sel:null, over:false, submitted:false, skillAt:{freeze:-999,meteor:-999,rage:-999},
     mines:[], minesBought:0, placingMine:false, rageUntil:0,
   };
 }
@@ -527,13 +508,7 @@ document.querySelectorAll('.dcard').forEach(el=>{
   });
 });
 
-document.querySelectorAll('.scard').forEach(el=>{
-  el.addEventListener('click',()=>{
-    SKILL=el.dataset.skill;
-    document.querySelectorAll('.scard').forEach(x=>x.classList.toggle('on',x===el));
-    try{ localStorage.setItem('td_skill',SKILL); }catch(e){}
-  });
-});
+/* 塔定义前（原 scard 选择逻辑已移除：大招改为游戏中右下三键自由选用） */
 
 /* ================= 敌人 ================= */
 function spawnEnemy(type,w){
@@ -1859,7 +1834,7 @@ function drawEnemy(e,now){
   }
 }
 
-/* ================= 全场大招系统（三选一，开局面板选择） ================= */
+/* ================= 全场大招（游戏中右下三键，各60秒独立冷却，自由选用） ================= */
 const SKILLS={
   freeze:{ name:'冰冻', icon:'❄', color:'#9fd4ff', cd:60,
     desc:'全场敌人冻结3秒<br>完全静止·塔照常攻击' },
@@ -1868,7 +1843,6 @@ const SKILLS={
   rage:{  name:'狂暴', icon:'⚔', color:'#ffd97a', cd:60,
     desc:'全军狂暴10秒<br>伤害×2·攻速×1.5' },
 };
-let SKILL='freeze';
 
 /* ================= HUD 与交互 ================= */
 function updateHUD(){
@@ -1877,12 +1851,15 @@ function updateHUD(){
   document.getElementById('hLife').textContent=G.lives;
   document.getElementById('hWave').textContent=G.wave;
   document.getElementById('hScore').textContent=G.kills;
-  const sb=document.getElementById('skillBtn');
-  if(sb&&G&&!G.over){
-    const sk=SKILLS[G.skill||SKILL];
-    const remain=sk.cd-(VT-(G.skillAt||-999));
-    if(remain<=0){ sb.disabled=false; sb.textContent=sk.icon+sk.name; sb.classList.remove('cooling'); }
-    else{ sb.disabled=true; sb.classList.add('cooling'); sb.textContent=sk.icon+Math.ceil(remain)+'s'; }
+  const sbs=document.querySelectorAll('.skBtn');
+  if(sbs.length&&G&&!G.over){
+    sbs.forEach(sb=>{
+      const k=sb.dataset.skill, sk=SKILLS[k];
+      const at=(G.skillAt||{})[k]||-999;
+      const remain=sk.cd-(VT-at);
+      if(remain<=0){ sb.disabled=false; sb.textContent=sk.icon; sb.title=sk.name+'：'+(sk.desc||'').replace(/<br>/g,'·')+'（可用）'; sb.classList.remove('cooling'); }
+      else{ sb.disabled=true; sb.classList.add('cooling'); sb.textContent=sk.icon+Math.ceil(remain); sb.title=sk.name+'冷却中 '+Math.ceil(remain)+'秒'; }
+    });
   }
   /* 地雷按钮（第25波解锁） */
   const mb=document.getElementById('mineBtn');
@@ -2056,48 +2033,52 @@ function selectTower(t){
 }
 
 /* 大招分发：按开局选择的技能释放（统一60秒冷却） */
-document.getElementById('skillBtn').addEventListener('click',()=>{
-  if(!G||G.over||paused) return;
-  const sk=SKILLS[G.skill||SKILL];
-  if(VT-(G.skillAt||-999)<sk.cd) return;
-  G.skillAt=VT;
-  if(sk===SKILLS.freeze){
-    /* 冰冻：全场敌人完全静止3秒（塔照常攻击） */
-    for(const e of G.enemies){
-      if(e.dead) continue;
-      e.slowUntil=VT+3; e.slowF=0;
-    }
-    G.fx.push({iceFlash:true,t:0,life:.55});
-    showToast('❄ 全体冻结 3 秒！敌人完全静止',2200);
-  }else if(sk===SKILLS.meteor){
-    /* 陨石：全场每个敌人受重创（火球从天而降+落点爆炸+屏震） */
-    const dmg=900*dmgBuff();
-    let idx=0;
-    for(const e of G.enemies){
-      if(e.dead) continue;
-      hurt(e,dmg,VT,true);
-      /* 每个敌人一枚火球（错峰落下）+ 落点爆炸 */
-      const tx=e.pos.x, ty=e.pos.y;
-      const sx=tx+(idx%2===0?90:-90);
-      G.fx.push({meteor:true,sx,sy:-24,x:tx,y:ty,t:0,life:.45,delay:idx*0.07});
-      boom(tx,ty,e.r+10,'#ff9d5a');
-      G.fx.push({shock:true,x:tx,y:ty,r:e.r+14,t:0,life:.5,color:'#ffb36a'});
-      for(let s=0;s<5;s++){
-        const a=s/5*Math.PI*2+Math.random()*.6;
-        G.fx.push({shard:true,x:tx,y:ty,vx:Math.cos(a)*(70+Math.random()*90),vy:Math.sin(a)*(70+Math.random()*90),t:0,life:.55,color:'#ffcf8a'});
+/* 大招三键：游戏内自由选用（各60秒独立冷却） */
+document.querySelectorAll('.skBtn').forEach(sb=>{
+  sb.addEventListener('click',()=>{
+    if(!G||G.over||paused) return;
+    const k=sb.dataset.skill;
+    const sk=SKILLS[k];
+    G.skillAt=G.skillAt||{};
+    if(VT-((G.skillAt[k])||-999)<sk.cd) return;
+    G.skillAt[k]=VT;
+    if(k==='freeze'){
+      /* 冰冻：全场敌人完全静止3秒（塔照常攻击） */
+      for(const e of G.enemies){
+        if(e.dead) continue;
+        e.slowUntil=VT+3; e.slowF=0;
       }
-      idx++;
+      G.fx.push({iceFlash:true,t:0,life:.55});
+      showToast('❄ 全体冻结 3 秒！敌人完全静止',2200);
+    }else if(k==='meteor'){
+      /* 陨石：全场每个敌人受重创（火球从天而降+落点爆炸+屏震） */
+      const dmg=900*dmgBuff();
+      let idx=0;
+      for(const e of G.enemies){
+        if(e.dead) continue;
+        hurt(e,dmg,VT,true);
+        const tx=e.pos.x, ty=e.pos.y;
+        const sx=tx+(idx%2===0?90:-90);
+        G.fx.push({meteor:true,sx,sy:-24,x:tx,y:ty,t:0,life:.45,delay:idx*0.07});
+        boom(tx,ty,e.r+10,'#ff9d5a');
+        G.fx.push({shock:true,x:tx,y:ty,r:e.r+14,t:0,life:.5,color:'#ffb36a'});
+        for(let s=0;s<5;s++){
+          const a=s/5*Math.PI*2+Math.random()*.6;
+          G.fx.push({shard:true,x:tx,y:ty,vx:Math.cos(a)*(70+Math.random()*90),vy:Math.sin(a)*(70+Math.random()*90),t:0,life:.55,color:'#ffcf8a'});
+        }
+        idx++;
+      }
+      G.fx.push({redFlash:true,t:0,life:.6});
+      G.shake=Math.max(G.shake||0,7);
+      showToast('☄ 陨石天降！全场敌军受'+Math.round(dmg)+'伤害',2200);
+    }else{
+      /* 狂暴：10秒全军伤害×2·攻速×1.5 */
+      G.rageUntil=VT+10;
+      G.fx.push({pillar:true,x:W/2,y:H/2,t:0,life:.7});
+      showToast('⚔ 全军狂暴 10 秒！伤害×2 · 攻速×1.5',2200);
     }
-    G.fx.push({redFlash:true,t:0,life:.6});
-    G.shake=Math.max(G.shake||0,7);
-    showToast('☄ 陨石天降！全场敌军受'+Math.round(dmg)+'伤害',2200);
-  }else{
-    /* 狂暴：10秒全军伤害×2·攻速×1.5 */
-    G.rageUntil=VT+10;
-    G.fx.push({pillar:true,x:W/2,y:H/2,t:0,life:.7});
-    showToast('⚔ 全军狂暴 10 秒！伤害×2 · 攻速×1.5',2200);
-  }
-  updateHUD();
+    updateHUD();
+  });
 });
 
 /* 地雷：第25波解锁；每波限购5个、场上同时最多3个、埋在道路上 */
@@ -2455,7 +2436,7 @@ function saveGame(){
   if(!G||G.over||!liveGame) return;
   try{
     const s={
-      diff:DIFF, skill:G.skill||SKILL,
+      diff:DIFF, skillAt:G.skillAt||{},
       gold:G.gold, lives:G.lives, wave:G.wave, kills:G.kills, score:calcScore(G),
       mines:G.mines||[], minesBought:G.minesBought||0, rageUntil:G.rageUntil||0,
       enemies:G.enemies.map(e=>{
@@ -2507,7 +2488,7 @@ function restoreGame(){
   G.phase=s.phase||'idle'; G.countdown=s.countdown||3;
   G.bullets=[]; G.fx=[]; G.floats=[]; G.sel=null; G.selTower=null;
   G.mines=(s.mines||[]).map(m=>({...m,armed:VT+0.6})); G.minesBought=s.minesBought||0; G.placingMine=false;
-  G.rageUntil=s.rageUntil||0; G.skill=s.skill||SKILL;
+  G.rageUntil=s.rageUntil||0; G.skillAt=s.skillAt||{freeze:-999,meteor:-999,rage:-999};
   paused=false; liveGame=true;
   updateHUD(); hideOverlay(); hideSheets();
   Music.start();
@@ -2534,7 +2515,7 @@ document.getElementById('startBtn').addEventListener('click',()=>{
 
 function beginGame(){
   if(readSave() && !confirm('开始新局将覆盖已保存的进度，确定？')) return false;
-  G=newGame(); G.skill=SKILL; paused=false; liveGame=true; updateHUD();
+  G=newGame(); paused=false; liveGame=true; updateHUD();
   hideOverlay(); hideSheets();
   Music.start();
   return true;
@@ -2780,15 +2761,12 @@ fitCanvas();
 fillProvSel(document.getElementById('eProvSel'),true);
 fillProvSel(document.getElementById('mProvSel'),false);
 detectReportHost().then(h=>{REPORT_HOST=h;});
-/* 记忆上次难度与技能选择（恢复选中态） */
+/* 记忆上次难度选择（恢复选中态；大招已改游戏内三键自由用，无需预选） */
 try{
   const d=localStorage.getItem('td_diff');
   if(d&&DIFFS[d]) DIFF=d;
-  const sk=localStorage.getItem('td_skill');
-  if(sk&&SKILLS[sk]) SKILL=sk;
 }catch(e){}
 document.querySelectorAll('.dcard').forEach(x=>x.classList.toggle('on',x.dataset.diff===DIFF));
-document.querySelectorAll('.scard').forEach(x=>x.classList.toggle('on',x.dataset.skill===SKILL));
 document.getElementById('diffNote').textContent=diffDesc();
 (function initResume(){
   const s=readSave();
