@@ -15,6 +15,8 @@
     overflow:hidden;
   }
   #wrap { width:100%; max-width:480px; display:flex; flex-direction:column; height:100vh; height:100dvh; }
+  /* 滚动条活跃时整体下让 34px（顶部不遮 HUD） */
+  body.toastOn #wrap { padding-top:34px; }
 
   /* 状态栏 */
   #hud {
@@ -160,13 +162,25 @@
   }
   .tabBtn.on { background:#334533; color:#e8f0e8; border-color:#5a7a5a; }
   #toast {
-    position:fixed; top:66px; left:50%; transform:translateX(-50%);
-    z-index:60; max-width:88vw; padding:10px 16px; border-radius:12px;
-    background:rgba(20,32,22,.94); border:1px solid #6a8a5a; color:#ffe9a0;
-    font-size:14px; font-weight:600; text-align:center;
-    opacity:0; pointer-events:none; transition:opacity .3s;
+    position:fixed; top:0; left:0; right:0; z-index:60;
+    height:34px; display:flex; align-items:center;
+    background:linear-gradient(90deg,rgba(16,26,18,.55),rgba(16,26,18,.92) 12%,rgba(16,26,18,.92) 88%,rgba(16,26,18,.55));
+    border-bottom:1px solid #46604a; overflow:hidden;
+    opacity:0; pointer-events:none;
   }
   #toast.on { opacity:1; }
+  #toastText {
+    white-space:nowrap; font-size:13.5px; font-weight:700; color:#ffe9a0;
+    padding-left:100%;          /* 从画布右外起跑 */
+    will-change:transform;
+  }
+  #toastText.roll { animation:toastRoll linear forwards; }
+  @keyframes toastRoll {
+    from { transform:translateX(0); }
+    to   { transform:translateX(-100%); }   /* 左移自身宽+起始填充 → 完全滚出屏 */
+  }
+  /* 短文本：不滚动，居中停留渐隐 */
+  #toast.static #toastText { padding-left:0; width:100%; text-align:center; }
   .rankRow .pc {
     flex:0 0 auto; font-size:11px; color:#8fd48f; border:1px solid #37503a;
     border-radius:6px; padding:1px 6px;
@@ -222,7 +236,7 @@
   </div>
 </div>
 
-<div id="toast"></div>
+  <div id="toast"><span id="toastText"></span></div>
 
 <!-- 建塔面板 -->
 <div class="sheet" id="buildSheet">
@@ -2320,11 +2334,37 @@ function fillProvSel(sel,withPlaceholder){
 }
 
 let toastTimer=null;
+const toastQueue=[];          /* 提示排队：多条依次滚动，不互相覆盖 */
+let toastBusy=false;
 function showToast(txt,ms){
-  const t=document.getElementById('toast');
-  t.textContent=txt; t.classList.add('on');
-  clearTimeout(toastTimer);
-  toastTimer=setTimeout(()=>t.classList.remove('on'),ms||4000);
+  toastQueue.push({txt,ms});
+  if(!toastBusy) playToastQueue();
+}
+function playToastQueue(){
+  if(!toastQueue.length){ toastBusy=false; document.body.classList.remove('toastOn'); return; }
+  toastBusy=true;
+  document.body.classList.add('toastOn');
+  const {txt,ms}=toastQueue.shift();
+  const bar=document.getElementById('toast');
+  const t=document.getElementById('toastText');
+  /* 复位 */
+  t.classList.remove('roll'); bar.classList.remove('static','on');
+  t.textContent=txt;
+  requestAnimationFrame(()=>{
+    const textW=t.scrollWidth;
+    const barW=bar.clientWidth;
+    bar.classList.add('on');
+    if(textW>barW*0.82){
+      const dist=textW+barW;
+      const dur=dist/130;               /* 130 px/s（略快，避免长队堆积） */
+      t.style.animationDuration=dur+'s';
+      t.classList.add('roll');
+      toastTimer=setTimeout(()=>{ bar.classList.remove('on'); t.classList.remove('roll'); playToastQueue(); }, dur*1000);
+    }else{
+      bar.classList.add('static');
+      toastTimer=setTimeout(()=>{ bar.classList.remove('on'); playToastQueue(); }, ms||3500);
+    }
+  });
 }
 
 function pauseForPanel(){
@@ -2718,6 +2758,9 @@ function fitCanvas(){
   cv.style.height=Math.floor(H*s)+'px';
 }
 window.addEventListener('resize',fitCanvas);
+/* 滚动条出现/消失时画布高度变化，重算适配 */
+const fitObs=new MutationObserver(()=>fitCanvas());
+fitObs.observe(document.body,{attributes:true,attributeFilter:['class']});
 
 /* ================= 启动 ================= */
 if(!CanvasRenderingContext2D.prototype.roundRect){
